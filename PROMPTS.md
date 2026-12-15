@@ -168,4 +168,13 @@ these i will commit at end the end ...now start the project one by one after eac
 
 ---
 
+## Prompt 8
+
+```
+PS D:\warehouse> docker compose config --quiet
+PS D:\warehouse>  no output...next after evry step we will validate
+```
+
+---
+
 <!-- Append new prompts below this line, in chronological order. Do not edit or delete earlier entries. -->
