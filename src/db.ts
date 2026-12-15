@@ -2,6 +2,10 @@ import pg from 'pg';
 import type { Pool, PoolClient } from 'pg';
 import type { Config } from './config.js';
 
+// Return BIGINT (OID 20) columns as JS numbers. Bin quantities and ledger
+// sequence numbers stay well inside Number.MAX_SAFE_INTEGER in this system.
+pg.types.setTypeParser(20, (value: string) => Number.parseInt(value, 10));
+
 /**
  * Create the shared PostgreSQL connection pool.
  * The pool is bounded so 50 concurrent handhelds cannot exhaust DB connections.

@@ -31,16 +31,20 @@ CREATE TABLE IF NOT EXISTS transactions (
   operation      text NOT NULL CHECK (operation IN ('RECEIVE', 'MOVE', 'PICK')),
   product_id     text NOT NULL,
   batch_id       text NOT NULL,
-  from_bin       text REFERENCES bins (bin_code),
-  to_bin         text REFERENCES bins (bin_code),
+  -- from_bin / to_bin intentionally have no FK to bins: rejected attempts for an
+  -- unknown bin must still be recordable in the append-only ledger.
+  from_bin       text,
+  to_bin         text,
   quantity       bigint NOT NULL CHECK (quantity > 0),
   operator_id    text NOT NULL,
   order_id       text,
   client_ts      timestamptz,
   server_ts      timestamptz NOT NULL DEFAULT now(),
   status         text NOT NULL CHECK (status IN ('PENDING', 'SUCCESS', 'REJECTED')),
+  http_status    smallint CHECK (http_status IS NULL OR http_status BETWEEN 100 AND 599),
   error_code     text,
-  response_json  jsonb NOT NULL DEFAULT '{}'::jsonb,
+  -- json (not jsonb) preserves key order so a replayed acknowledgement is byte-identical.
+  response_json  json NOT NULL DEFAULT '{}'::json,
   CONSTRAINT transactions_operation_bins CHECK (
     (operation = 'RECEIVE' AND from_bin IS NULL AND to_bin IS NOT NULL) OR
     (operation = 'PICK'    AND from_bin IS NOT NULL AND to_bin IS NULL) OR
