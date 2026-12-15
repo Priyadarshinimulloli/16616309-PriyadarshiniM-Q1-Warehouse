@@ -6,6 +6,7 @@ import Fastify, {
 } from 'fastify';
 import type { Pool } from 'pg';
 import type { InventoryEventBus } from './events.js';
+import { getBinInventory, getBinTransactions } from './inventory-queries.js';
 import { executeInventoryTransaction } from './inventory-service.js';
 import type { InventoryRequest } from './types.js';
 import {
@@ -72,6 +73,28 @@ export function buildApp(pool: Pool, options: AppOptions = {}): FastifyInstance 
     }
     return reply.code(result.httpStatus).send(result.body);
   }
+
+  app.get<{ Params: { bin: string } }>('/inventory/:bin', async (request, reply) => {
+    const binCode = request.params.bin;
+    const snapshot = await getBinInventory(pool, binCode);
+    if (!snapshot) {
+      return reply.code(404).send({
+        error: { code: 'BIN_NOT_FOUND', message: `Bin ${binCode} does not exist` },
+      });
+    }
+    return reply.code(200).send(snapshot);
+  });
+
+  app.get<{ Params: { bin: string } }>('/transactions/:bin', async (request, reply) => {
+    const binCode = request.params.bin;
+    const ledger = await getBinTransactions(pool, binCode);
+    if (!ledger) {
+      return reply.code(404).send({
+        error: { code: 'BIN_NOT_FOUND', message: `Bin ${binCode} does not exist` },
+      });
+    }
+    return reply.code(200).send(ledger);
+  });
 
   app.post('/inventory/receive', (request, reply) =>
     handleMutation(request, reply, validateReceive),

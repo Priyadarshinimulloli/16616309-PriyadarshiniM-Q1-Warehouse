@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction } from './db.js';
 import type { InventoryEventBus } from './events.js';
+import { toBinSnapshot } from './serializers.js';
 import type {
   BinRow,
   BinSnapshot,
@@ -39,19 +40,6 @@ function requireRow<T>(row: T | undefined, context: string): T {
     throw new Error(`Expected a database row: ${context}`);
   }
   return row;
-}
-
-function toBinSnapshot(row: BinRow): BinSnapshot {
-  return {
-    bin_code: row.bin_code,
-    plant: row.plant,
-    warehouse: row.warehouse,
-    zone: row.zone,
-    product_id: row.product_id,
-    batch_id: row.batch_id,
-    quantity: Number(row.quantity),
-    updated_at: row.updated_at.toISOString(),
-  };
 }
 
 function errorBody(transactionId: string, code: string, message: string): unknown {

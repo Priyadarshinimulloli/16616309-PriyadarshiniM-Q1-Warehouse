@@ -82,6 +82,24 @@ export interface TransactionRow {
   response_json: unknown;
 }
 
+/** API representation of one immutable ledger row. */
+export interface LedgerEntry {
+  seq: number;
+  transaction_id: string;
+  operation: Operation;
+  product_id: string;
+  batch_id: string;
+  from_bin: string | null;
+  to_bin: string | null;
+  quantity: number;
+  operator_id: string;
+  order_id: string | null;
+  client_ts: string | null;
+  server_ts: string;
+  status: 'SUCCESS' | 'REJECTED';
+  error_code: string | null;
+}
+
 /** Event published after a committed mutation changes at least one bin. */
 export interface InventoryEvent {
   type: 'inventory.updated';
