@@ -135,6 +135,18 @@ Measured on the development machine (Docker Desktop PostgreSQL; values move betw
 
 1537 requests, 0 HTTP errors/timeouts, 38/38 SSE probes delivered, ~142–154 req/s.
 
+## Verification evidence (screenshots)
+
+Screenshots from a local run on Windows (PowerShell + Docker Desktop PostgreSQL). Every result can be reproduced
+with the commands in this README.
+
+| What it shows | Screenshot |
+|---|---|
+| `npm run demo` — sample stream, TXN-103 replay, TXN-104 vs TXN-105 contention, A-12 ledger | ![Demo output](docs/screenshots/demo.png) |
+| `npm test` — 12/12 tests passing | ![Test results](docs/screenshots/tests.png) |
+| `npm run load` — p95 latency report, `RESULT: PASS` | ![Load test results](docs/screenshots/load.png) |
+| SSE stream (`curl.exe -N http://localhost:3000/stream/inventory`) while the demo runs | ![SSE stream](docs/screenshots/sse.png) |
+
 ## API reference
 
 Base URL `http://localhost:3000`. Request and response bodies are JSON (UTF-8).
