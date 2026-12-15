@@ -1,9 +1,16 @@
+import { existsSync } from 'node:fs';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPool } from './db.js';
 import { InventoryEventBus } from './events.js';
 
 async function main(): Promise<void> {
+  // Optional local overrides (see .env.example). Environment variables already set
+  // in the shell win over values in .env; a missing .env file is fine.
+  if (existsSync('.env')) {
+    process.loadEnvFile('.env');
+  }
+
   const config = loadConfig();
   const pool = createPool(config);
   const eventBus = new InventoryEventBus();
