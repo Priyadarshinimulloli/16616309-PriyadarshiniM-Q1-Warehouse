@@ -5,9 +5,10 @@ import Fastify, {
   type FastifyRequest,
 } from 'fastify';
 import type { Pool } from 'pg';
-import type { InventoryEventBus } from './events.js';
+import { InventoryEventBus } from './events.js';
 import { getBinInventory, getBinTransactions } from './inventory-queries.js';
 import { executeInventoryTransaction } from './inventory-service.js';
+import { attachInventoryStream } from './sse.js';
 import type { InventoryRequest } from './types.js';
 import {
   validateMove,
@@ -24,6 +25,7 @@ type Validator<T extends InventoryRequest> = (body: unknown) => ValidationResult
 
 export function buildApp(pool: Pool, options: AppOptions = {}): FastifyInstance {
   const app = Fastify({ logger: false });
+  const eventBus = options.eventBus ?? new InventoryEventBus();
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     const statusCode =
@@ -67,7 +69,7 @@ export function buildApp(pool: Pool, options: AppOptions = {}): FastifyInstance 
       });
     }
 
-    const result = await executeInventoryTransaction(pool, parsed.value, options.eventBus);
+    const result = await executeInventoryTransaction(pool, parsed.value, eventBus);
     if (result.replayed) {
       reply.header('Idempotent-Replayed', 'true');
     }
@@ -94,6 +96,12 @@ export function buildApp(pool: Pool, options: AppOptions = {}): FastifyInstance 
       });
     }
     return reply.code(200).send(ledger);
+  });
+
+  app.get('/stream/inventory', (_request, reply) => {
+    // Hand the raw socket to the SSE handler; Fastify must not send its own reply.
+    reply.hijack();
+    attachInventoryStream(reply.raw, eventBus);
   });
 
   app.post('/inventory/receive', (request, reply) =>
