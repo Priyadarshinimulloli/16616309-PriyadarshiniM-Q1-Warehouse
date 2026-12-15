@@ -13,6 +13,7 @@
     "start": "node dist/server.js",
     "test": "vitest run",
     "load": "node tests/load.mjs",
+    "demo": "node scripts/replay-sample.mjs",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down"
   },

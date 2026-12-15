@@ -177,4 +177,52 @@ PS D:\warehouse>  no output...next after evry step we will validate
 
 ---
 
+## Prompt 9
+
+```
+next
+```
+
+---
+
+## Prompt 10
+
+```
+how many steps in total next ?
+```
+
+---
+
+## Prompt 11
+
+```
+next
+```
+
+---
+
+## Prompt 12
+
+```
+next
+```
+
+---
+
+## Prompt 13
+
+```
+next
+```
+
+---
+
+## Prompt 14
+
+```
+next
+```
+
+---
+
 <!-- Append new prompts below this line, in chronological order. Do not edit or delete earlier entries. -->

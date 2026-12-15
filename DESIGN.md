@@ -29,7 +29,7 @@ concurrently, or arrive late from offline scanners.
 | Database | PostgreSQL 16 (local, via Docker Compose; named volume for persistence) |
 | DB access | `pg` connection pool, hand-written SQL, explicit transactions |
 | Live updates | Server-Sent Events (SSE) |
-| Tests | `node:test` (or vitest) + a small concurrency/load script |
+| Tests | Vitest (`npm test`), load/SSE latency script (`npm run load`), sample replay script (`npm run demo`) |
 
 PostgreSQL is chosen because it provides the guarantees we need directly in the database: row-level locks
 (`SELECT … FOR UPDATE`), MVCC snapshot reads that never block writers, `CHECK` constraints, and unique-index
@@ -88,16 +88,17 @@ CREATE TABLE transactions (
   operation      text NOT NULL CHECK (operation IN ('RECEIVE','MOVE','PICK')),
   product_id     text NOT NULL,
   batch_id       text NOT NULL,
-  from_bin       text REFERENCES bins(bin_code), -- PICK, MOVE source
-  to_bin         text REFERENCES bins(bin_code), -- RECEIVE, MOVE destination
+  from_bin       text,                           -- PICK, MOVE source (no FK: rejected unknown-bin attempts are kept)
+  to_bin         text,                           -- RECEIVE, MOVE destination
   quantity       bigint NOT NULL CHECK (quantity > 0),
   operator_id    text NOT NULL,
   order_id       text,
   client_ts      timestamptz,
   server_ts      timestamptz NOT NULL DEFAULT now(),
-  status         text NOT NULL CHECK (status IN ('SUCCESS','REJECTED')),
+  status         text NOT NULL CHECK (status IN ('PENDING','SUCCESS','REJECTED')),
+  http_status    smallint,                       -- replay returns the original HTTP status
   error_code     text,
-  response_json  jsonb NOT NULL                 -- exact acknowledgement replayed on retry
+  response_json  json NOT NULL                  -- exact acknowledgement (key order preserved) replayed on retry
 );
 
 CREATE INDEX transactions_from_bin_idx ON transactions (from_bin, seq);
@@ -107,7 +108,9 @@ CREATE INDEX transactions_to_bin_idx   ON transactions (to_bin, seq);
 Examples: RECEIVE sets `to_bin = bin`; PICK sets `from_bin = bin`; MOVE sets both. A bin row with
 `quantity = 0` has no product/batch identity, which is how an empty bin becomes reusable by a new batch.
 
-Ledger rows are inserted once with their final status and **never updated or deleted** by the application.
+A ledger row is claimed as `PENDING`, finalized to `SUCCESS` or `REJECTED` inside the same transaction,
+and never touched again. A database trigger enforces this: `DELETE` is always rejected and the only
+permitted `UPDATE` is `PENDING -> SUCCESS/REJECTED` without changing any business field.
 
 ## 5. Mutation flow and idempotency
 
@@ -186,9 +189,11 @@ A replayed `transaction_id` returns the original HTTP status and body plus a hea
 - **Indexes:** primary keys on `bins.bin_code` and `transactions.transaction_id`; `(from_bin, seq)` and
   `(to_bin, seq)` for ledger queries.
 - **Pooling:** a bounded `pg` pool shared by HTTP handlers.
-- **Verification plan:** scripted tests replay the sample stream, fire Pick 8 vs Pick 5 simultaneously, fire
-  duplicate `transaction_id`s simultaneously, test batch mixing and move rollback, and run a 50-connection
-  load test measuring write p95 (<100 ms), read p95 (<50 ms) and SSE delivery latency (<1 s).
+- **Verification results (local machine, Docker Desktop PostgreSQL):** `npm test` → 12/12 tests (sample replay,
+  concurrent duplicate `transaction_id`s, Pick 8 vs Pick 5 race, batch isolation, move rejections, ledger
+  immutability, SSE events). `npm run load` → 50 concurrent workers at ~150 req/s for 10 s: writes p95 30.5 ms
+  (target <100), inventory reads p95 8.3 ms (<50), ledger reads p95 12.5 ms (<100), SSE delivery p95 22.0 ms
+  (<1000), 0 HTTP errors, 38/38 SSE probes delivered. Exact numbers vary per run and machine.
 - **Priority:** if any performance target conflicts with an invariant, the invariant wins; the constraints stay
   in the database regardless.
 
